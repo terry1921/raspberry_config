@@ -1,0 +1,64 @@
+services:
+  scrypted:
+    image: ghcr.io/koush/scrypted
+    container_name: scrypted
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      SCRYPTED_DOCKER_AVAHI: "true"
+      TZ: America/Mexico_City
+    volumes:
+      - ./scrypted:/server/volume
+
+  pihole:
+    image: pihole/pihole:latest
+    container_name: pihole
+    restart: unless-stopped
+    ports:
+      - "{local_ip}:53:53/tcp"
+      - "{local_ip}:53:53/udp"
+      - "{local_ip}:8080:80/tcp"
+    environment:
+      TZ: America/Mexico_City
+      FTLCONF_dns_listeningMode: "ALL"
+      FTLCONF_dns_upstreams: "1.1.1.1;8.8.8.8"
+      FTLCONF_webserver_api_password: "R0ckst4r"
+    volumes:
+      - ./pihole:/etc/pihole
+
+  netdata:
+    image: netdata/netdata:stable
+    container_name: netdata
+    hostname: raspberry-home
+    restart: unless-stopped
+    ports:
+      - "{local_ip}:19999:19999"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/os-release:/host/etc/os-release:ro
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=7d"
+      - "--storage.tsdb.retention.size=2GB"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "{local_ip}:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  prometheus-data:
+  grafana-data:
